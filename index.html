@@ -85,7 +85,7 @@ th{background:#eee}
 const el=id=>document.getElementById(id), STORAGE_KEY="medEER_v30";
 
 // MEJORA 2: maxZoom:21 para más zoom en el mapa
-let map=L.map('map',{maxZoom:21}).setView([40.4,-3.7],17);
+let map=L.map('map',{maxZoom:21,preferCanvas:true}).setView([40.4,-3.7],17);
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
   attribution:'Tiles © Esri', maxZoom:21, maxNativeZoom:19, crossOrigin: true
 }).addTo(map);
@@ -224,7 +224,7 @@ el('btnMove').addEventListener('click',()=>{moveMode=true;setStatus('Toca en el 
 // MEJORA: Encuadrar automáticamente al radio de 100 m
 el('btnFit100').addEventListener('click',()=>{
   if(!station){return alert('Primero marca la estación.');}
-  map.fitBounds(L.circle([station.lat,station.lng],{radius:100}).getBounds(),{padding:[20,20]});
+  map.fitBounds(L.latLng(station.lat,station.lng).toBounds(200),{padding:[20,20]});
   setStatus('Vista ajustada al radio de 100 m.');
 });
 
@@ -360,12 +360,25 @@ el('btnCaptureMap').addEventListener('click',()=>{
   if(!station){return alert('Primero marca la estación.');}
   const capStatus=el('captureStatus');
   // Paso 1: encuadrar a 100 m
-  map.fitBounds(L.circle([station.lat,station.lng],{radius:100}).getBounds(),{padding:[20,20]});
+  map.fitBounds(L.latLng(station.lat,station.lng).toBounds(200),{padding:[20,20]});
   capStatus.textContent='Encuadrando mapa, espera...';
   // Paso 2: esperar a que el mapa termine de cargar los tiles
   setTimeout(()=>{
     capStatus.textContent='Capturando imagen del mapa...';
+    if(typeof leafletImage!=='function'){capStatus.style.color='#b42318';capStatus.textContent='⚠️ No se pudo cargar la librería de captura. Usa la carga manual.';return;}
+    // Quitar temporalmente los marcadores de texto (divIcon), que la librería no sabe dibujar
+    const hidden=[];
+    map.eachLayer(l=>{if(l instanceof L.Marker && l.options.icon instanceof L.DivIcon){hidden.push(l);}});
+    hidden.forEach(l=>map.removeLayer(l));
     leafletImage(map,function(err,canvas){
+      hidden.forEach(l=>l.addTo(map));
+      if(!err && canvas){
+        // Dibujar a mano puntos y etiquetas sobre la imagen
+        const ctx=canvas.getContext('2d');
+        const txt=(t,x,y)=>{ctx.font='bold 13px Arial';ctx.lineWidth=4;ctx.strokeStyle='#000';ctx.strokeText(t,x,y);ctx.fillStyle='#fff';ctx.fillText(t,x,y);};
+        sectors.forEach((a,i)=>{const e=dest(station.lat,station.lng,100,a);const q=map.latLngToContainerPoint([e.lat,e.lng]);txt('S'+(i+1)+' - '+a+'°',q.x,q.y+5);});
+        measures.forEach((p,i)=>{const q=map.latLngToContainerPoint([p.lat,p.lng]);ctx.beginPath();ctx.arc(q.x,q.y,7,0,2*Math.PI);ctx.fillStyle='#4da3ff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#0066cc';ctx.stroke();txt('P'+(i+1),q.x+8,q.y-6);});
+      }
       if(err){
         capStatus.style.color='#b42318';
         capStatus.textContent='⚠️ Error al capturar: '+err+'. Usa la carga manual.';
