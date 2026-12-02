@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>MED EER v30</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet-image@0.4.0/leaflet-image.js"></script>
 <style>
 body{font-family:Arial,sans-serif;margin:0}
 header{background:#0b63a5;color:#fff;padding:10px}
@@ -68,9 +69,12 @@ th{background:#eee}
 <thead><tr><th>P</th><th>Hora</th><th>Valor</th><th>E.S.</th><th>Tipo E.S.</th><th>Dist</th><th>Ori</th><th>Lat</th><th>Lng</th><th>X</th></tr></thead>
 <tbody id="tbody"></tbody>
 </table>
-<h4>Captura</h4>
+<h4>Captura del mapa</h4>
+<button id="btnCaptureMap">📷 Capturar mapa automáticamente</button>
+<div class="small">Encuadra el mapa a 100 m y lo captura automáticamente para el PDF.</div>
+<div class="small">Si falla, puedes cargar una foto manualmente:</div>
 <input type="file" id="imgInput" accept="image/*">
-<div class="small">Opcional. Se insertará en el PDF manteniendo la proporción.</div>
+<div id="captureStatus" style="font-size:12px;color:#0b63a5;margin:4px"></div>
 <img id="preview">
 <button id="btnPDF">Exportar PDF</button>
 </div>
@@ -83,7 +87,7 @@ const el=id=>document.getElementById(id), STORAGE_KEY="medEER_v30";
 // MEJORA 2: maxZoom:21 para más zoom en el mapa
 let map=L.map('map',{maxZoom:21}).setView([40.4,-3.7],17);
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
-  attribution:'Tiles © Esri', maxZoom:21, maxNativeZoom:19
+  attribution:'Tiles © Esri', maxZoom:21, maxNativeZoom:19, crossOrigin: true
 }).addTo(map);
 
 let station=null, measures=[], sectors=[], layers=[], moveMode=false;
@@ -349,6 +353,33 @@ el('btnPDF').addEventListener('click', async ()=>{
   // MEJORA 4: nombre del PDF = "HOJA DE MEDIDAS EMPLAZAMIENTO.pdf"
   const pdfName='HOJA DE MEDIDAS'+(emplazamiento?' '+emplazamiento:'')+'.pdf';
   pdf.save(pdfName);
+});
+
+// MEJORA: Captura automática del mapa
+el('btnCaptureMap').addEventListener('click',()=>{
+  if(!station){return alert('Primero marca la estación.');}
+  const capStatus=el('captureStatus');
+  // Paso 1: encuadrar a 100 m
+  map.fitBounds(L.circle([station.lat,station.lng],{radius:100}).getBounds(),{padding:[20,20]});
+  capStatus.textContent='Encuadrando mapa, espera...';
+  // Paso 2: esperar a que el mapa termine de cargar los tiles
+  setTimeout(()=>{
+    capStatus.textContent='Capturando imagen del mapa...';
+    leafletImage(map,function(err,canvas){
+      if(err){
+        capStatus.style.color='#b42318';
+        capStatus.textContent='⚠️ Error al capturar: '+err+'. Usa la carga manual.';
+        return;
+      }
+      const dataUrl=canvas.toDataURL('image/jpeg',0.9);
+      el('preview').src=dataUrl;
+      el('preview').style.display='block';
+      saveAuto();
+      capStatus.style.color='#1a7f37';
+      capStatus.textContent='✅ Mapa capturado correctamente.';
+      setStatus('Captura del mapa lista para el PDF.');
+    });
+  },1500);
 });
 
 loadAuto();
