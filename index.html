@@ -86,7 +86,7 @@ const el=id=>document.getElementById(id), STORAGE_KEY="medEER_v30";
 
 // MEJORA 2: maxZoom:21 para más zoom en el mapa
 let map=L.map('map',{maxZoom:21,preferCanvas:true}).setView([40.4,-3.7],17);
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
+const tileLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
   attribution:'Tiles © Esri', maxZoom:21, maxNativeZoom:19, crossOrigin: true
 }).addTo(map);
 
@@ -359,32 +359,61 @@ el('btnPDF').addEventListener('click', async ()=>{
 el('btnCaptureMap').addEventListener('click',()=>{
   if(!station){return alert('Primero marca la estación.');}
   const capStatus=el('captureStatus');
-  // Paso 1: encuadrar a 100 m
-  map.fitBounds(L.latLng(station.lat,station.lng).toBounds(200),{padding:[20,20]});
-  capStatus.textContent='Encuadrando mapa, espera...';
-  // Paso 2: esperar a que el mapa termine de cargar los tiles
-  setTimeout(()=>{
+  // Paso 1: agrandar el mapa temporalmente (1000x1000) para capturar con más zoom y nitidez
+  const mapDiv=el('map');const oldCss=mapDiv.getAttribute('style')||'';
+  const restoreMap=()=>{mapDiv.setAttribute('style',oldCss);map.invalidateSize();map.fitBounds(L.latLng(station.lat,station.lng).toBounds(200),{padding:[20,20]});};
+  mapDiv.setAttribute('style',oldCss+';position:fixed;top:0;left:0;width:1000px;height:1000px;z-index:9999');
+  map.invalidateSize();
+  map.fitBounds(L.latLng(station.lat,station.lng).toBounds(200),{padding:[10,10],animate:false});
+  capStatus.style.color='';capStatus.textContent='Encuadrando mapa, espera...';
+  // Paso 2: esperar a que carguen las imágenes del satélite (máx. 8 s)
+  let fired=false;const tl=tileLayer;
+  const go=()=>{if(fired)return;fired=true;tl.off('load',onLoad);setTimeout(doCapture,400);};
+  const onLoad=()=>go();
+  tl.on('load',onLoad);setTimeout(go,8000);
+  function doCapture(){
     capStatus.textContent='Capturando imagen del mapa...';
-    if(typeof leafletImage!=='function'){capStatus.style.color='#b42318';capStatus.textContent='⚠️ No se pudo cargar la librería de captura. Usa la carga manual.';return;}
+    if(typeof leafletImage!=='function'){restoreMap();capStatus.style.color='#b42318';capStatus.textContent='⚠️ No se pudo cargar la librería de captura. Usa la carga manual.';return;}
     // Quitar temporalmente los marcadores de texto (divIcon), que la librería no sabe dibujar
     const hidden=[];
     map.eachLayer(l=>{if(l instanceof L.Marker && l.options.icon instanceof L.DivIcon){hidden.push(l);}});
     hidden.forEach(l=>map.removeLayer(l));
+    // Engrosar líneas y círculo durante la captura para que se vean igual que en pantalla
+    const cc=map.latLngToContainerPoint([station.lat,station.lng]),ce=dest(station.lat,station.lng,100,90);
+    const kk=Math.max(1,Math.abs(map.latLngToContainerPoint([ce.lat,ce.lng]).x-cc.x)/230);
+    const styled=[];
+    map.eachLayer(l=>{if(l instanceof L.Path){styled.push([l,l.options.weight,l instanceof L.CircleMarker&&!(l instanceof L.Circle)?l.getRadius():null]);}});
+    styled.forEach(([l,w,r])=>{l.setStyle({weight:w*kk});if(r)l.setRadius(r*kk);});
     leafletImage(map,function(err,canvas){
       hidden.forEach(l=>l.addTo(map));
+      styled.forEach(([l,w,r])=>{l.setStyle({weight:w});if(r)l.setRadius(r);});
+      let out=null;
       if(!err && canvas){
+        const c0=map.latLngToContainerPoint([station.lat,station.lng]);
+        const e90=dest(station.lat,station.lng,100,90),e0=dest(station.lat,station.lng,100,0);
+        const rpx=Math.max(Math.abs(map.latLngToContainerPoint([e90.lat,e90.lng]).x-c0.x),Math.abs(map.latLngToContainerPoint([e0.lat,e0.lng]).y-c0.y));
+        const k=Math.max(1,rpx/230);
         // Dibujar a mano puntos y etiquetas sobre la imagen
         const ctx=canvas.getContext('2d');
-        const txt=(t,x,y)=>{ctx.font='bold 13px Arial';ctx.lineWidth=4;ctx.strokeStyle='#000';ctx.strokeText(t,x,y);ctx.fillStyle='#fff';ctx.fillText(t,x,y);};
-        sectors.forEach((a,i)=>{const e=dest(station.lat,station.lng,100,a);const q=map.latLngToContainerPoint([e.lat,e.lng]);txt('S'+(i+1)+' - '+a+'°',q.x,q.y+5);});
-        measures.forEach((p,i)=>{const q=map.latLngToContainerPoint([p.lat,p.lng]);ctx.beginPath();ctx.arc(q.x,q.y,7,0,2*Math.PI);ctx.fillStyle='#4da3ff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#0066cc';ctx.stroke();txt('P'+(i+1),q.x+8,q.y-6);});
+        const txt=(t,x,y)=>{ctx.font='bold '+Math.round(13*k)+'px Arial';ctx.lineWidth=4*k;ctx.strokeStyle='#000';ctx.strokeText(t,x,y);ctx.fillStyle='#fff';ctx.fillText(t,x,y);};
+        sectors.forEach((a,i)=>{const e=dest(station.lat,station.lng,100,a);const q=map.latLngToContainerPoint([e.lat,e.lng]);txt('S'+(i+1)+' - '+a+'°',q.x,q.y+5*k);});
+        measures.forEach((p,i)=>{const q=map.latLngToContainerPoint([p.lat,p.lng]);ctx.beginPath();ctx.arc(q.x,q.y,7*k,0,2*Math.PI);ctx.fillStyle='#4da3ff';ctx.fill();ctx.lineWidth=2*k;ctx.strokeStyle='#0066cc';ctx.stroke();txt('P'+(i+1),q.x+8*k,q.y-6*k);});
+        // Recortar la imagen al radio de 100 m (cuadrado ajustado al círculo)
+        const half=Math.round(rpx*1.08);
+        const sx=Math.max(0,Math.round(c0.x-half)),sy=Math.max(0,Math.round(c0.y-half));
+        const sw=Math.min(canvas.width-sx,2*half),sh=Math.min(canvas.height-sy,2*half);
+        const outSize=Math.max(900,sw);
+        out=document.createElement('canvas');out.width=outSize;out.height=Math.round(outSize*sh/sw);
+        const octx=out.getContext('2d');octx.imageSmoothingEnabled=true;octx.imageSmoothingQuality='high';
+        octx.drawImage(canvas,sx,sy,sw,sh,0,0,out.width,out.height);
       }
+      restoreMap();
       if(err){
         capStatus.style.color='#b42318';
         capStatus.textContent='⚠️ Error al capturar: '+err+'. Usa la carga manual.';
         return;
       }
-      const dataUrl=canvas.toDataURL('image/jpeg',0.9);
+      const dataUrl=out.toDataURL('image/jpeg',0.9);
       el('preview').src=dataUrl;
       el('preview').style.display='block';
       saveAuto();
@@ -392,7 +421,7 @@ el('btnCaptureMap').addEventListener('click',()=>{
       capStatus.textContent='✅ Mapa capturado correctamente.';
       setStatus('Captura del mapa lista para el PDF.');
     });
-  },1500);
+  }
 });
 
 loadAuto();
