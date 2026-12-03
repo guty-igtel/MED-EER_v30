@@ -95,7 +95,7 @@ const sensitiveOptions=[{value:'',label:'-'},{value:'PP',label:'PP'},{value:'RA'
 
 function setStatus(msg){el('status').textContent=msg||''}
 function toDMS(coord,isLat){const dir=coord>=0?(isLat?'N':'E'):(isLat?'S':'W');const abs=Math.abs(coord);const deg=Math.floor(abs);const minFloat=(abs-deg)*60;const min=Math.floor(minFloat);const sec=((minFloat-min)*60).toFixed(2);return `${deg}° ${min}' ${sec}" ${dir}`;}
-function updateDMS(){el('coordsDMS').innerHTML=station?`Lat: ${toDMS(station.lat,true)}<br>Lng: ${toDMS(station.lng,false)}`:''}
+function updateDMS(){el('coordsDMS').innerHTML=station?`Lat: ${toDMS(station.lat,true)}<br>Lng: ${toDMS(station.lng,false)}<br><span style="color:#666;font-size:12px">${station.lat.toFixed(6)}, ${station.lng.toFixed(6)}</span>`:''}
 function clearMap(){layers.forEach(l=>{try{map.removeLayer(l)}catch(e){}});layers=[]}
 function bearing(lat1,lon1,lat2,lon2){let y=Math.sin((lon2-lon1)*Math.PI/180)*Math.cos(lat2*Math.PI/180);let x=Math.cos(lat1*Math.PI/180)*Math.sin(lat2*Math.PI/180)-Math.sin(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.cos((lon2-lon1)*Math.PI/180);return Math.round((Math.atan2(y,x)*180/Math.PI+360)%360)}
 function dest(lat,lng,d,a){let R=6371000,br=a*Math.PI/180,lat1=lat*Math.PI/180,lon1=lng*Math.PI/180;let lat2=Math.asin(Math.sin(lat1)*Math.cos(d/R)+Math.cos(lat1)*Math.sin(d/R)*Math.cos(br));let lon2=lon1+Math.atan2(Math.sin(br)*Math.sin(d/R)*Math.cos(lat1),Math.cos(d/R)-Math.sin(lat1)*Math.sin(lat2));return {lat:lat2*180/Math.PI,lng:lon2*180/Math.PI};}
@@ -104,7 +104,14 @@ function dest(lat,lng,d,a){let R=6371000,br=a*Math.PI/180,lat1=lat*Math.PI/180,l
 function redraw(){
   clearMap();
   if(!station){updateDMS();return;}
-  layers.push(L.circleMarker([station.lat,station.lng],{radius:8,color:'#1f4f9c',fillColor:'#ffffff',fillOpacity:1,weight:3}).addTo(map));
+  layers.push(L.marker([station.lat,station.lng],{zIndexOffset:1200,icon:L.divIcon({
+    className:'',
+    html:`<div style="position:relative;width:20px;height:20px">
+      <div style="position:absolute;top:50%;left:0;width:20px;height:3px;background:#1f4f9c;transform:translateY(-50%)"></div>
+      <div style="position:absolute;left:50%;top:0;width:3px;height:20px;background:#1f4f9c;transform:translateX(-50%)"></div>
+      <div style="position:absolute;top:50%;left:50%;width:14px;height:14px;border:2.5px solid #1f4f9c;border-radius:50%;transform:translate(-50%,-50%);background:transparent"></div>
+    </div>`,
+    iconSize:[20,20],iconAnchor:[10,10]})}).addTo(map));
   layers.push(L.circle([station.lat,station.lng],{radius:100,color:'blue',fillOpacity:0.08,weight:3}).addTo(map));
   sectors.forEach((a,i)=>{
     const end=dest(station.lat,station.lng,100,a);
@@ -308,7 +315,7 @@ el('btnPDF').addEventListener('click', async ()=>{
   pdf.text("Fecha: "+(el('date').value||''),margin,y);y+=7;
   pdf.text("Equipo: "+(el('equipo').value||''),margin,y);y+=7;
   pdf.text("Técnico: "+(el('tecnico').value||''),margin,y);y+=7;
-  if(station){pdf.text("Latitud: "+toDMS(station.lat,true),margin,y);y+=6;pdf.text("Longitud: "+toDMS(station.lng,false),margin,y);y+=6;}
+  if(station){pdf.text("Latitud: "+toDMS(station.lat,true)+" ("+station.lat.toFixed(6)+")",margin,y);y+=6;pdf.text("Longitud: "+toDMS(station.lng,false)+" ("+station.lng.toFixed(6)+")",margin,y);y+=6;}
 
   pdf.setFontSize(7.5);
   const obsText=(el('observaciones').value||'').trim();
@@ -396,6 +403,10 @@ el('btnCaptureMap').addEventListener('click',()=>{
         // Dibujar a mano puntos y etiquetas sobre la imagen
         const ctx=canvas.getContext('2d');
         const txt=(t,x,y)=>{ctx.font='bold '+Math.round(13*k)+'px Arial';ctx.lineWidth=4*k;ctx.strokeStyle='#000';ctx.strokeText(t,x,y);ctx.fillStyle='#fff';ctx.fillText(t,x,y);};
+        // Dibujar cruz+círculo de la estación
+        const qs=map.latLngToContainerPoint([station.lat,station.lng]);
+        const sa=9*k;ctx.beginPath();ctx.moveTo(qs.x-sa,qs.y);ctx.lineTo(qs.x+sa,qs.y);ctx.moveTo(qs.x,qs.y-sa);ctx.lineTo(qs.x,qs.y+sa);ctx.strokeStyle='#1f4f9c';ctx.lineWidth=3*k;ctx.stroke();
+        ctx.beginPath();ctx.arc(qs.x,qs.y,7*k,0,2*Math.PI);ctx.strokeStyle='#1f4f9c';ctx.lineWidth=2.5*k;ctx.stroke();
         sectors.forEach((a,i)=>{const e=dest(station.lat,station.lng,100,a);const q=map.latLngToContainerPoint([e.lat,e.lng]);txt('S'+(i+1)+' - '+a+'°',q.x,q.y+5*k);});
         measures.forEach((p,i)=>{const q=map.latLngToContainerPoint([p.lat,p.lng]);const arm=8*k;ctx.beginPath();ctx.moveTo(q.x-arm,q.y);ctx.lineTo(q.x+arm,q.y);ctx.moveTo(q.x,q.y-arm);ctx.lineTo(q.x,q.y+arm);ctx.strokeStyle='#e63329';ctx.lineWidth=3*k;ctx.stroke();txt('P'+(i+1),q.x+arm+2*k,q.y-4*k);});
         // Recortar la imagen al radio de 100 m (cuadrado ajustado al círculo)
