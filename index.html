@@ -18,6 +18,7 @@ table{width:100%;border-collapse:collapse;margin-top:10px}
 th,td{border:1px solid #ccc;padding:4px;text-align:center;font-size:12px}
 th{background:#eee}
 #preview{max-width:100%;display:none;margin-top:10px}
+select#equipo,select#tecnico{padding:8px;margin:4px;border:1px solid #ccc;border-radius:6px;font-size:14px;background:#fff;max-width:calc(50% - 12px)}
 #status{font-size:12px;color:#555;margin:4px 0 8px 4px}
 .small{font-size:12px;color:#555;margin:4px}
 .danger{background:#b42318;color:#fff;border:1px solid #8f1d13}
@@ -37,8 +38,8 @@ th{background:#eee}
 <br>
 <input id="name" placeholder="Emplazamiento">
 <input id="date" placeholder="Fecha">
-<input id="equipo" placeholder="Equipo">
-<input id="tecnico" placeholder="Técnico">
+<select id="equipo"><option value="">-- Equipo --</option><option>22SN2127 - 22WP041580</option><option>18SN0882 - 18WP040891</option></select>
+<select id="tecnico"><option value="">-- Técnico --</option><option>34638449N DAVID RIVEIRA DIAZ</option><option>33997264K IVAN FERNANDEZ GOMEZ</option><option>33997262L AGUSTIN FERNANDEZ GOMEZ</option></select>
 <h4>Observaciones</h4>
 <textarea id="observaciones" placeholder="Observaciones del trabajo"></textarea>
 <br>
@@ -65,7 +66,7 @@ th{background:#eee}
 <button id="btnGPSPoint">📍 Punto en mi posición GPS</button>
 <div class="small">O toca en el mapa dentro de los 100 m. Puedes arrastrar los puntos para ajustar su posición.</div>
 <table>
-<thead><tr><th>P</th><th>Hora</th><th>Valor</th><th>E.S.</th><th>Tipo E.S.</th><th>Dist</th><th>Ori</th><th>Lat</th><th>Lng</th><th>X</th></tr></thead>
+<thead><tr><th>P</th><th>Hora</th><th>Valor</th><th>E.S.</th><th>Tipo E.S.</th><th>Nombre E.S.</th><th>Dist</th><th>Ori</th><th>Lat</th><th>Lng</th><th>X</th></tr></thead>
 <tbody id="tbody"></tbody>
 </table>
 <h4>Captura del mapa</h4>
@@ -75,6 +76,7 @@ th{background:#eee}
 <input type="file" id="imgInput" accept="image/*">
 <div id="captureStatus" style="font-size:12px;color:#0b63a5;margin:4px"></div>
 <img id="preview">
+<img id="preview_clean" style="display:none">
 <button id="btnPDF">Exportar PDF</button>
 </div>
 
@@ -107,23 +109,23 @@ function redraw(){
   layers.push(L.marker([station.lat,station.lng],{zIndexOffset:1200,icon:L.divIcon({
     className:'',
     html:`<div style="position:relative;width:20px;height:20px">
-      <div style="position:absolute;top:50%;left:0;width:20px;height:3px;background:#fff;transform:translateY(-50%)"></div>
-      <div style="position:absolute;left:50%;top:0;width:3px;height:20px;background:#fff;transform:translateX(-50%)"></div>
-      <div style="position:absolute;top:50%;left:50%;width:14px;height:14px;border:2.5px solid #fff;border-radius:50%;transform:translate(-50%,-50%);background:transparent"></div>
+      <div style="position:absolute;top:50%;left:0;width:20px;height:2px;background:#fff;transform:translateY(-50%)"></div>
+      <div style="position:absolute;left:50%;top:0;width:2px;height:20px;background:#fff;transform:translateX(-50%)"></div>
+      <div style="position:absolute;top:50%;left:50%;width:14px;height:14px;border:1.5px solid #fff;border-radius:50%;transform:translate(-50%,-50%);background:transparent"></div>
     </div>`,
     iconSize:[20,20],iconAnchor:[10,10]})}).addTo(map));
-  layers.push(L.circle([station.lat,station.lng],{radius:100,color:'#FFD700',fillOpacity:0.08,weight:3}).addTo(map));
-  layers.push(L.circle([station.lat,station.lng],{radius:50,color:'#FFE066',fillOpacity:0,weight:1.5,dashArray:'10,8'}).addTo(map));
+  layers.push(L.circle([station.lat,station.lng],{radius:100,color:'#FFD700',fillOpacity:0.08,weight:2}).addTo(map));
+  layers.push(L.circle([station.lat,station.lng],{radius:50,color:'#FFE066',fillOpacity:0,weight:1.2,dashArray:'8,6'}).addTo(map));
   sectors.forEach((a,i)=>{
     const end=dest(station.lat,station.lng,100,a);
-    layers.push(L.polyline([[station.lat,station.lng],[end.lat,end.lng]],{color:'#FFD700',weight:3}).addTo(map));
+    layers.push(L.polyline([[station.lat,station.lng],[end.lat,end.lng]],{color:'#FFD700',weight:2}).addTo(map));
     layers.push(L.marker([end.lat,end.lng],{zIndexOffset:200,icon:L.divIcon({className:'',html:`<div class="sector-label">S${i+1} - ${a}°</div>`,iconSize:[92,20],iconAnchor:[0,10]})}).addTo(map));
   });
   measures.forEach((p,i)=>{
     // Marcador arrastrable (punto azul)
     const ptIcon=L.divIcon({
       className:'',
-      html:`<div style="position:relative;width:18px;height:18px;cursor:grab"><div style="position:absolute;top:50%;left:0;width:18px;height:3px;background:${p.es==='Sí'?'#e67e00':'#e63329'};transform:translateY(-50%)"></div><div style="position:absolute;left:50%;top:0;width:3px;height:18px;background:${p.es==='Sí'?'#e67e00':'#e63329'};transform:translateX(-50%)"></div></div>`,
+      html:`<div style="position:relative;width:18px;height:18px;cursor:grab"><div style="position:absolute;top:50%;left:0;width:18px;height:2px;background:${p.es==='Sí'?'#e67e00':'#e63329'};transform:translateY(-50%)"></div><div style="position:absolute;left:50%;top:0;width:2px;height:18px;background:${p.es==='Sí'?'#e67e00':'#e63329'};transform:translateX(-50%)"></div></div>`,
       iconSize:[18,18],iconAnchor:[9,9]
     });
     const marker=L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:1000,icon:ptIcon}).addTo(map);
@@ -150,14 +152,15 @@ function redraw(){
   updateDMS();
 }
 
-function getWorkData(){return {version:30,savedAt:new Date().toISOString(),fields:{name:el('name').value||'',date:el('date').value||'',equipo:el('equipo').value||'',tecnico:el('tecnico').value||'',observaciones:el('observaciones').value||'',lat:el('lat').value||'',lng:el('lng').value||''},station,measures,sectors,preview:(el('preview').src&&el('preview').style.display!=='none')?el('preview').src:''};}
+function getWorkData(){return {version:30,savedAt:new Date().toISOString(),fields:{name:el('name').value||'',date:el('date').value||'',equipo:el('equipo').value||'',tecnico:el('tecnico').value||'',observaciones:el('observaciones').value||'',lat:el('lat').value||'',lng:el('lng').value||''},station,measures,sectors,preview:(el('preview').src&&el('preview').style.display!=='none')?el('preview').src:'',previewClean:(el('preview_clean').getAttribute('src')||'')};}
 function applyWorkData(data){
   const fields=data.fields||{};
   el('name').value=fields.name||'';el('date').value=fields.date||'';el('equipo').value=fields.equipo||'';el('tecnico').value=fields.tecnico||'';el('observaciones').value=fields.observaciones||'';el('lat').value=fields.lat||'';el('lng').value=fields.lng||'';
   station=data.station||null;
-  measures=Array.isArray(data.measures)?data.measures.map(m=>({...m,hora:m.hora||'',valor:m.valor||'',es:m.es||'No',tipoEs:m.tipoEs||''})):[];
+  measures=Array.isArray(data.measures)?data.measures.map(m=>({...m,hora:m.hora||'',valor:m.valor||'',es:m.es||'No',tipoEs:m.tipoEs||'',nombreEs:m.nombreEs||''})):[];
   sectors=Array.isArray(data.sectors)?data.sectors:[];
   if(data.preview){el('preview').src=data.preview;el('preview').style.display='block';}else{el('preview').src='';el('preview').style.display='none';}
+  if(data.previewClean){el('preview_clean').src=data.previewClean;}else{el('preview_clean').removeAttribute('src');}
   renderSectors();renderTable();map.setView(station?[station.lat,station.lng]:[40.4,-3.7],station?18:17);redraw();
 }
 function saveAuto(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(getWorkData()));}catch(e){console.error(e)}}
@@ -213,7 +216,7 @@ function addMeasurePoint(lat,lng){
   const dist=Math.round(map.distance([station.lat,station.lng],[lat,lng]));
   if(dist>100){setStatus('⚠️ La posición está fuera de los 100 m de la estación.');return;}
   const ori=bearing(station.lat,station.lng,lat,lng);
-  measures.push({lat,lng,dist,ori,hora:'',valor:'',es:'No',tipoEs:''});
+  measures.push({lat,lng,dist,ori,hora:'',valor:'',es:'No',tipoEs:'',nombreEs:''});
   renderTable();redraw();saveAuto();
   setStatus('Punto P'+measures.length+' añadido correctamente.');
 }
@@ -296,18 +299,20 @@ function renderTable(){
       `<td><input value="${m.valor||''}" data-i="${i}" data-f="valor" style="width:48px;padding:3px"></td>`+
       `<td><select data-i="${i}" data-f="es" style="padding:3px"><option value="No" ${m.es==='No'?'selected':''}>No</option><option value="Sí" ${m.es==='Sí'?'selected':''}>Sí</option></select></td>`+
       `<td><select data-i="${i}" data-f="tipoEs" ${m.es==='Sí'?'':'disabled'} style="padding:3px">${buildTipoOptions(m.tipoEs||'')}</select></td>`+
+      `<td><input value="${(m.nombreEs||'').replace(/"/g,'&quot;')}" data-i="${i}" data-f="nombreEs" ${m.es==='Sí'?'':'disabled'} placeholder="Ej: COLEGIO PRADO" style="width:110px;padding:3px"></td>`+
       `<td>${m.dist}</td><td>${m.ori}</td>`+
       `<td class="coord-cell">${m.lat.toFixed(5)}</td>`+
       `<td class="coord-cell">${m.lng.toFixed(5)}</td>`+
       `<td><button class="danger" onclick="deleteMeasure(${i})">X</button></td>`;
     tbody.appendChild(tr);
   });
-  tbody.querySelectorAll('input, select').forEach(ctrl=>{ctrl.addEventListener('change',e=>{const i=parseInt(e.target.dataset.i,10),f=e.target.dataset.f;measures[i][f]=e.target.value;if(f==='es'){if(e.target.value==='No') measures[i].tipoEs='';renderTable();}saveAuto();});});
+  tbody.querySelectorAll('input, select').forEach(ctrl=>{ctrl.addEventListener('change',e=>{const i=parseInt(e.target.dataset.i,10),f=e.target.dataset.f;measures[i][f]=e.target.value;if(f==='es'){if(e.target.value==='No'){measures[i].tipoEs='';measures[i].nombreEs='';}renderTable();}saveAuto();});});
 }
 
-el('imgInput').addEventListener('change',e=>{let file=e.target.files[0];if(!file) return;let r=new FileReader();r.onload=ev=>{el('preview').src=ev.target.result;el('preview').style.display='block';saveAuto();};r.readAsDataURL(file);});
-['name','date','equipo','tecnico','lat','lng','observaciones'].forEach(id=>el(id).addEventListener('input',saveAuto));
-el('btnNewWork').addEventListener('click',()=>{if(!confirm('¿Borrar trabajo actual?')) return;localStorage.removeItem(STORAGE_KEY);station=null;measures=[];sectors=[];moveMode=false;clearMap();['name','date','equipo','tecnico','observaciones','lat','lng','angle'].forEach(id=>el(id).value='');setStatus('');el('coordsDMS').innerHTML='';el('preview').src='';el('preview').style.display='none';renderSectors();renderTable();map.setView([40.4,-3.7],17);});
+el('imgInput').addEventListener('change',e=>{let file=e.target.files[0];if(!file) return;let r=new FileReader();r.onload=ev=>{el('preview').src=ev.target.result;el('preview').style.display='block';el('preview_clean').removeAttribute('src');saveAuto();};r.readAsDataURL(file);});
+['name','date','lat','lng','observaciones'].forEach(id=>el(id).addEventListener('input',saveAuto));
+['equipo','tecnico'].forEach(id=>el(id).addEventListener('change',saveAuto));
+el('btnNewWork').addEventListener('click',()=>{if(!confirm('¿Borrar trabajo actual?')) return;localStorage.removeItem(STORAGE_KEY);station=null;measures=[];sectors=[];moveMode=false;clearMap();['name','date','equipo','tecnico','observaciones','lat','lng','angle'].forEach(id=>el(id).value='');setStatus('');el('coordsDMS').innerHTML='';el('preview').src='';el('preview').style.display='none';el('preview_clean').removeAttribute('src');renderSectors();renderTable();map.setView([40.4,-3.7],17);});
 el('btnSaveFile').addEventListener('click',saveWorkToFile);
 el('btnLoadFile').addEventListener('click',()=>el('fileLoad').click());
 el('fileLoad').addEventListener('change',e=>{const file=e.target.files&&e.target.files[0];if(!file) return;loadWorkFromFile(file);e.target.value='';});
@@ -356,16 +361,16 @@ el('btnPDF').addEventListener('click', async ()=>{
 
   // MEJORA 3: tabla con columnas Lat y Lng
   pdf.setFontSize(7);
-  const cx={p:10,hora:22,valor:36,es:50,tipo:62,dist:76,ori:88,lat:100,lng:130};
+  const cx={p:10,hora:20,valor:32,es:44,tipo:53,nombre:63,dist:110,ori:122,lat:134,lng:164};
   pdf.setFont('helvetica','bold');
   pdf.text("Punto",cx.p,y);pdf.text("Hora",cx.hora,y);pdf.text("Valor",cx.valor,y);
-  pdf.text("E.S.",cx.es,y);pdf.text("Tipo",cx.tipo,y);pdf.text("Dist",cx.dist,y);
+  pdf.text("E.S.",cx.es,y);pdf.text("Tipo",cx.tipo,y);pdf.text("Nombre E.S.",cx.nombre,y);pdf.text("Dist",cx.dist,y);
   pdf.text("Ori",cx.ori,y);pdf.text("Lat",cx.lat,y);pdf.text("Lng",cx.lng,y);
   pdf.setFont('helvetica','normal');
-  y+=3.2;pdf.line(10,y,170,y);y+=4.0;
+  y+=3.2;pdf.line(10,y,195,y);y+=4.0;
   measures.forEach((m,i)=>{
-    pdf.text(`P${i+1}`,cx.p,y);pdf.text(String(m.hora||'-'),cx.hora,y);pdf.text(String(m.valor||'-'),cx.valor,y);
-    pdf.text(String(m.es||'-'),cx.es,y);pdf.text(String(m.tipoEs||'-'),cx.tipo,y);
+    pdf.text((m.es==='Sí'?'PS':'P')+(i+1),cx.p,y);pdf.text(String(m.hora||'-'),cx.hora,y);pdf.text(String(m.valor||'-'),cx.valor,y);
+    pdf.text(String(m.es||'-'),cx.es,y);pdf.text(String(m.tipoEs||'-'),cx.tipo,y);pdf.text(pdf.splitTextToSize(String(m.nombreEs||'-'),45)[0],cx.nombre,y);
     pdf.text(String(m.dist),cx.dist,y);pdf.text(String(m.ori),cx.ori,y);
     pdf.text(m.lat.toFixed(5),cx.lat,y);pdf.text(m.lng.toFixed(5),cx.lng,y);
     y+=4.1;
@@ -373,6 +378,32 @@ el('btnPDF').addEventListener('click', async ()=>{
 
   pdf.setFontSize(6.5);pdf.text(legendLines,margin,y+1.5);y+=legendHeight;
   if(obsText){pdf.setFontSize(7.5);pdf.text("Observaciones:",margin,y+2);pdf.text(obsLines,margin,y+6);}
+
+  // V30: Hoja 2 - Situación con coordenadas (sin puntos de medida)
+  const cleanSrc=el('preview_clean').getAttribute('src');
+  if(cleanSrc&&station){
+    pdf.addPage();
+    let y2=12;
+    pdf.setFont('helvetica','bold');pdf.setFontSize(12);
+    pdf.text('SITUACIÓN'+(emplazamiento?' - '+emplazamiento:''),margin,y2);y2+=6;
+    pdf.setFont('helvetica','normal');
+    const img2=new Image();
+    await new Promise((res,rej)=>{img2.onload=res;img2.onerror=rej;img2.src=cleanSrc;});
+    const r2=img2.width/img2.height;let w2=usableW,h2=w2/r2;const maxH2=pageH-y2-margin;
+    if(h2>maxH2){h2=maxH2;w2=h2*r2;}
+    const x2=margin+(usableW-w2)/2;
+    pdf.addImage(cleanSrc,'JPEG',x2,y2,w2,h2);
+    // Recuadro coordenadas arriba a la derecha
+    const l1='Latitud: '+toDMS(station.lat,true),l2='Longitud: '+toDMS(station.lng,false);
+    pdf.setFontSize(10);pdf.setFont('helvetica','bold');
+    const bw=Math.max(pdf.getTextWidth(l1),pdf.getTextWidth(l2))+8,bh=15;
+    const bx=x2+w2-bw-3,by=y2+3;
+    pdf.setFillColor(255,255,255);pdf.setDrawColor(0,0,0);pdf.setLineWidth(0.3);
+    pdf.rect(bx,by,bw,bh,'FD');
+    pdf.setTextColor(0,0,0);
+    pdf.text(l1,bx+4,by+6);pdf.text(l2,bx+4,by+12);
+    pdf.setFont('helvetica','normal');
+  }
 
   // MEJORA 4: nombre del PDF = "HOJA DE MEDIDAS EMPLAZAMIENTO.pdf"
   const pdfName='HOJA DE MEDIDAS'+(emplazamiento?' '+emplazamiento:'')+'.pdf';
@@ -411,7 +442,7 @@ el('btnCaptureMap').addEventListener('click',()=>{
     leafletImage(map,function(err,canvas){
       hidden.forEach(l=>l.addTo(map));
       styled.forEach(([l,w,r])=>{l.setStyle({weight:w});if(r)l.setRadius(r);});
-      let out=null;
+      let out=null,outClean=null;
       if(!err && canvas){
         const c0=map.latLngToContainerPoint([station.lat,station.lng]);
         const e90=dest(station.lat,station.lng,100,90),e0=dest(station.lat,station.lng,100,0);
@@ -419,17 +450,19 @@ el('btnCaptureMap').addEventListener('click',()=>{
         const k=Math.max(1,rpx/230);
         // Dibujar a mano puntos y etiquetas sobre la imagen
         const ctx=canvas.getContext('2d');
-        const txt=(t,x,y)=>{ctx.font='bold '+Math.round(13*k)+'px Arial';ctx.lineWidth=4*k;ctx.strokeStyle='#000';ctx.strokeText(t,x,y);ctx.fillStyle='#fff';ctx.fillText(t,x,y);};
+        const txt=(t,x,y)=>{ctx.font='bold '+Math.round(13*k)+'px Arial';ctx.lineWidth=3*k;ctx.strokeStyle='#000';ctx.strokeText(t,x,y);ctx.fillStyle='#fff';ctx.fillText(t,x,y);};
         // Dibujar cruz+círculo de la estación
         const qs=map.latLngToContainerPoint([station.lat,station.lng]);
-        const sa=9*k;ctx.beginPath();ctx.moveTo(qs.x-sa,qs.y);ctx.lineTo(qs.x+sa,qs.y);ctx.moveTo(qs.x,qs.y-sa);ctx.lineTo(qs.x,qs.y+sa);ctx.strokeStyle='#fff';ctx.lineWidth=3*k;ctx.stroke();
-        ctx.beginPath();ctx.arc(qs.x,qs.y,7*k,0,2*Math.PI);ctx.strokeStyle='#fff';ctx.lineWidth=2.5*k;ctx.stroke();
+        const sa=9*k;ctx.beginPath();ctx.moveTo(qs.x-sa,qs.y);ctx.lineTo(qs.x+sa,qs.y);ctx.moveTo(qs.x,qs.y-sa);ctx.lineTo(qs.x,qs.y+sa);ctx.strokeStyle='#fff';ctx.lineWidth=2*k;ctx.stroke();
+        ctx.beginPath();ctx.arc(qs.x,qs.y,7*k,0,2*Math.PI);ctx.strokeStyle='#fff';ctx.lineWidth=1.5*k;ctx.stroke();
         // Radio 50 m discontinuo
         const e50=dest(station.lat,station.lng,50,0);const q50=map.latLngToContainerPoint([e50.lat,e50.lng]);
         const r50=Math.sqrt(Math.pow(q50.x-qs.x,2)+Math.pow(q50.y-qs.y,2));
-        ctx.beginPath();ctx.arc(qs.x,qs.y,r50,0,2*Math.PI);ctx.strokeStyle='#FFE066';ctx.lineWidth=1.5*k;ctx.setLineDash([8*k,8*k]);ctx.stroke();ctx.setLineDash([]);
+        ctx.beginPath();ctx.arc(qs.x,qs.y,r50,0,2*Math.PI);ctx.strokeStyle='#FFE066';ctx.lineWidth=1.2*k;ctx.setLineDash([8*k,6*k]);ctx.stroke();ctx.setLineDash([]);
         sectors.forEach((a,i)=>{const e=dest(station.lat,station.lng,100,a);const q=map.latLngToContainerPoint([e.lat,e.lng]);txt('S'+(i+1)+' - '+a+'°',q.x,q.y+5*k);});
-        measures.forEach((p,i)=>{const q=map.latLngToContainerPoint([p.lat,p.lng]);const arm=8*k;ctx.beginPath();ctx.moveTo(q.x-arm,q.y);ctx.lineTo(q.x+arm,q.y);ctx.moveTo(q.x,q.y-arm);ctx.lineTo(q.x,q.y+arm);ctx.strokeStyle=(p.es==='Sí'?'#e67e00':'#e63329');ctx.lineWidth=3*k;ctx.stroke();txt((p.es==='Sí'?'PS':'P')+(i+1),q.x+arm+2*k,q.y-4*k);});
+        // Copia limpia (sin puntos de medida) para la hoja de situación
+        const snap=document.createElement('canvas');snap.width=canvas.width;snap.height=canvas.height;snap.getContext('2d').drawImage(canvas,0,0);
+        measures.forEach((p,i)=>{const q=map.latLngToContainerPoint([p.lat,p.lng]);const arm=8*k;ctx.beginPath();ctx.moveTo(q.x-arm,q.y);ctx.lineTo(q.x+arm,q.y);ctx.moveTo(q.x,q.y-arm);ctx.lineTo(q.x,q.y+arm);ctx.strokeStyle=(p.es==='Sí'?'#e67e00':'#e63329');ctx.lineWidth=2*k;ctx.stroke();txt((p.es==='Sí'?'PS':'P')+(i+1),q.x+arm+2*k,q.y-4*k);});
         // Recortar la imagen al radio de 100 m (cuadrado ajustado al círculo)
         const half=Math.round(rpx*1.08);
         const sx=Math.max(0,Math.round(c0.x-half)),sy=Math.max(0,Math.round(c0.y-half));
@@ -438,6 +471,9 @@ el('btnCaptureMap').addEventListener('click',()=>{
         out=document.createElement('canvas');out.width=outSize;out.height=Math.round(outSize*sh/sw);
         const octx=out.getContext('2d');octx.imageSmoothingEnabled=true;octx.imageSmoothingQuality='high';
         octx.drawImage(canvas,sx,sy,sw,sh,0,0,out.width,out.height);
+        outClean=document.createElement('canvas');outClean.width=out.width;outClean.height=out.height;
+        const cctx=outClean.getContext('2d');cctx.imageSmoothingEnabled=true;cctx.imageSmoothingQuality='high';
+        cctx.drawImage(snap,sx,sy,sw,sh,0,0,outClean.width,outClean.height);
       }
       restoreMap();
       if(err){
@@ -448,6 +484,7 @@ el('btnCaptureMap').addEventListener('click',()=>{
       const dataUrl=out.toDataURL('image/jpeg',0.9);
       el('preview').src=dataUrl;
       el('preview').style.display='block';
+      el('preview_clean').src=outClean?outClean.toDataURL('image/jpeg',0.9):'';
       saveAuto();
       capStatus.style.color='#1a7f37';
       capStatus.textContent='✅ Mapa capturado correctamente.';
