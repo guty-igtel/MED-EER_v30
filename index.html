@@ -107,22 +107,23 @@ function redraw(){
   layers.push(L.marker([station.lat,station.lng],{zIndexOffset:1200,icon:L.divIcon({
     className:'',
     html:`<div style="position:relative;width:20px;height:20px">
-      <div style="position:absolute;top:50%;left:0;width:20px;height:3px;background:#1f4f9c;transform:translateY(-50%)"></div>
-      <div style="position:absolute;left:50%;top:0;width:3px;height:20px;background:#1f4f9c;transform:translateX(-50%)"></div>
-      <div style="position:absolute;top:50%;left:50%;width:14px;height:14px;border:2.5px solid #1f4f9c;border-radius:50%;transform:translate(-50%,-50%);background:transparent"></div>
+      <div style="position:absolute;top:50%;left:0;width:20px;height:3px;background:#fff;transform:translateY(-50%)"></div>
+      <div style="position:absolute;left:50%;top:0;width:3px;height:20px;background:#fff;transform:translateX(-50%)"></div>
+      <div style="position:absolute;top:50%;left:50%;width:14px;height:14px;border:2.5px solid #fff;border-radius:50%;transform:translate(-50%,-50%);background:transparent"></div>
     </div>`,
     iconSize:[20,20],iconAnchor:[10,10]})}).addTo(map));
-  layers.push(L.circle([station.lat,station.lng],{radius:100,color:'blue',fillOpacity:0.08,weight:3}).addTo(map));
+  layers.push(L.circle([station.lat,station.lng],{radius:100,color:'#FFD700',fillOpacity:0.08,weight:3}).addTo(map));
+  layers.push(L.circle([station.lat,station.lng],{radius:50,color:'#FFE066',fillOpacity:0,weight:1.5,dashArray:'10,8'}).addTo(map));
   sectors.forEach((a,i)=>{
     const end=dest(station.lat,station.lng,100,a);
-    layers.push(L.polyline([[station.lat,station.lng],[end.lat,end.lng]],{color:'red',weight:3}).addTo(map));
+    layers.push(L.polyline([[station.lat,station.lng],[end.lat,end.lng]],{color:'#FFD700',weight:3}).addTo(map));
     layers.push(L.marker([end.lat,end.lng],{zIndexOffset:200,icon:L.divIcon({className:'',html:`<div class="sector-label">S${i+1} - ${a}°</div>`,iconSize:[92,20],iconAnchor:[0,10]})}).addTo(map));
   });
   measures.forEach((p,i)=>{
     // Marcador arrastrable (punto azul)
     const ptIcon=L.divIcon({
       className:'',
-      html:`<div style="position:relative;width:18px;height:18px;cursor:grab"><div style="position:absolute;top:50%;left:0;width:18px;height:3px;background:#e63329;transform:translateY(-50%)"></div><div style="position:absolute;left:50%;top:0;width:3px;height:18px;background:#e63329;transform:translateX(-50%)"></div></div>`,
+      html:`<div style="position:relative;width:18px;height:18px;cursor:grab"><div style="position:absolute;top:50%;left:0;width:18px;height:3px;background:${p.es==='Sí'?'#e67e00':'#e63329'};transform:translateY(-50%)"></div><div style="position:absolute;left:50%;top:0;width:3px;height:18px;background:${p.es==='Sí'?'#e67e00':'#e63329'};transform:translateX(-50%)"></div></div>`,
       iconSize:[18,18],iconAnchor:[9,9]
     });
     const marker=L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:1000,icon:ptIcon}).addTo(map);
@@ -144,7 +145,7 @@ function redraw(){
     });
     layers.push(marker);
     // Etiqueta del punto (no arrastrable)
-    layers.push(L.marker([p.lat,p.lng],{zIndexOffset:1100,icon:L.divIcon({className:'',html:`<div class="point-label">P${i+1}</div>`,iconSize:[36,20],iconAnchor:[-8,18]})}).addTo(map));
+    layers.push(L.marker([p.lat,p.lng],{zIndexOffset:1100,icon:L.divIcon({className:'',html:`<div class="point-label">${p.es==='Sí'?'PS':'P'}${i+1}</div>`,iconSize:[36,20],iconAnchor:[-8,18]})}).addTo(map));
   });
   updateDMS();
 }
@@ -177,11 +178,27 @@ function parseDMSPart(text,isLat){
 }
 function parseCoordinateText(input){
   const txt=(input||'').trim();if(!txt) return null;
-  let decs=txt.match(/-?\d+(?:\.\d+)?/g);
-  if(decs&&decs.length>=2&&!/[NSEW°'"]/.test(txt)){const lat=parseFloat(decs[0]),lng=parseFloat(decs[1]);if(!Number.isNaN(lat)&&!Number.isNaN(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180) return {lat,lng};}
-  if(txt.includes(',')){const parts=txt.split(',');if(parts.length>=2){const lat=parseDMSPart(parts[0],true),lng=parseDMSPart(parts.slice(1).join(','),false);if(lat!==null&&lng!==null) return {lat,lng};}}
-  const latMatch=txt.match(/(\d+(?:\.\d+)?(?:[^\dNSEW]+?\d+(?:\.\d+)?)?(?:[^\dNSEW]+?\d+(?:\.\d+)?)?\s*[NS])/i);
-  const lngMatch=txt.match(/(\d+(?:\.\d+)?(?:[^\dNSEW]+?\d+(?:\.\d+)?)?(?:[^\dNSEW]+?\d+(?:\.\d+)?)?\s*[EW])/i);
+  // 1) Solo decimales separados por espacio o coma (ej: 43.304660 -8.353870)
+  if(!/[NSEW°\'"]/.test(txt)){
+    const decs=txt.match(/-?\d+(?:\.\d+)?/g);
+    if(decs&&decs.length>=2){const lat=parseFloat(decs[0]),lng=parseFloat(decs[1]);
+      if(!Number.isNaN(lat)&&!Number.isNaN(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180) return {lat,lng};}
+  }
+  // 2) Separado por coma (cualquier formato DMS o decimal con N/S/E/W)
+  if(txt.includes(',')){
+    const ci=txt.indexOf(',');
+    const lat=parseDMSPart(txt.slice(0,ci),true),lng=parseDMSPart(txt.slice(ci+1),false);
+    if(lat!==null&&lng!==null) return {lat,lng};
+  }
+  // 3) Sin coma: partir en la frontera N/S→E/W (Google Earth: 43°18'16.78"N 8°21'13.95"W)
+  const nsIdx=txt.search(/[NS](?!\w)/i);
+  if(nsIdx!==-1){
+    const lat=parseDMSPart(txt.slice(0,nsIdx+1),true),lng=parseDMSPart(txt.slice(nsIdx+1),false);
+    if(lat!==null&&lng!==null) return {lat,lng};
+  }
+  // 4) Ultimo recurso: regex flexible
+  const latMatch=txt.match(/(\d+(?:\.\d+)?[^\dNSEW]*(?:\d+[^\dNSEW]*)?(?:\d+(?:\.\d+)?[^\dNSEW]*)?[NS])/i);
+  const lngMatch=txt.match(/(\d+(?:\.\d+)?[^\dNSEW]*(?:\d+[^\dNSEW]*)?(?:\d+(?:\.\d+)?[^\dNSEW]*)?[EW])/i);
   if(latMatch&&lngMatch){const lat=parseDMSPart(latMatch[1],true),lng=parseDMSPart(lngMatch[1],false);if(lat!==null&&lng!==null) return {lat,lng};}
   return null;
 }
@@ -405,10 +422,14 @@ el('btnCaptureMap').addEventListener('click',()=>{
         const txt=(t,x,y)=>{ctx.font='bold '+Math.round(13*k)+'px Arial';ctx.lineWidth=4*k;ctx.strokeStyle='#000';ctx.strokeText(t,x,y);ctx.fillStyle='#fff';ctx.fillText(t,x,y);};
         // Dibujar cruz+círculo de la estación
         const qs=map.latLngToContainerPoint([station.lat,station.lng]);
-        const sa=9*k;ctx.beginPath();ctx.moveTo(qs.x-sa,qs.y);ctx.lineTo(qs.x+sa,qs.y);ctx.moveTo(qs.x,qs.y-sa);ctx.lineTo(qs.x,qs.y+sa);ctx.strokeStyle='#1f4f9c';ctx.lineWidth=3*k;ctx.stroke();
-        ctx.beginPath();ctx.arc(qs.x,qs.y,7*k,0,2*Math.PI);ctx.strokeStyle='#1f4f9c';ctx.lineWidth=2.5*k;ctx.stroke();
+        const sa=9*k;ctx.beginPath();ctx.moveTo(qs.x-sa,qs.y);ctx.lineTo(qs.x+sa,qs.y);ctx.moveTo(qs.x,qs.y-sa);ctx.lineTo(qs.x,qs.y+sa);ctx.strokeStyle='#fff';ctx.lineWidth=3*k;ctx.stroke();
+        ctx.beginPath();ctx.arc(qs.x,qs.y,7*k,0,2*Math.PI);ctx.strokeStyle='#fff';ctx.lineWidth=2.5*k;ctx.stroke();
+        // Radio 50 m discontinuo
+        const e50=dest(station.lat,station.lng,50,0);const q50=map.latLngToContainerPoint([e50.lat,e50.lng]);
+        const r50=Math.sqrt(Math.pow(q50.x-qs.x,2)+Math.pow(q50.y-qs.y,2));
+        ctx.beginPath();ctx.arc(qs.x,qs.y,r50,0,2*Math.PI);ctx.strokeStyle='#FFE066';ctx.lineWidth=1.5*k;ctx.setLineDash([8*k,8*k]);ctx.stroke();ctx.setLineDash([]);
         sectors.forEach((a,i)=>{const e=dest(station.lat,station.lng,100,a);const q=map.latLngToContainerPoint([e.lat,e.lng]);txt('S'+(i+1)+' - '+a+'°',q.x,q.y+5*k);});
-        measures.forEach((p,i)=>{const q=map.latLngToContainerPoint([p.lat,p.lng]);const arm=8*k;ctx.beginPath();ctx.moveTo(q.x-arm,q.y);ctx.lineTo(q.x+arm,q.y);ctx.moveTo(q.x,q.y-arm);ctx.lineTo(q.x,q.y+arm);ctx.strokeStyle='#e63329';ctx.lineWidth=3*k;ctx.stroke();txt('P'+(i+1),q.x+arm+2*k,q.y-4*k);});
+        measures.forEach((p,i)=>{const q=map.latLngToContainerPoint([p.lat,p.lng]);const arm=8*k;ctx.beginPath();ctx.moveTo(q.x-arm,q.y);ctx.lineTo(q.x+arm,q.y);ctx.moveTo(q.x,q.y-arm);ctx.lineTo(q.x,q.y+arm);ctx.strokeStyle=(p.es==='Sí'?'#e67e00':'#e63329');ctx.lineWidth=3*k;ctx.stroke();txt((p.es==='Sí'?'PS':'P')+(i+1),q.x+arm+2*k,q.y-4*k);});
         // Recortar la imagen al radio de 100 m (cuadrado ajustado al círculo)
         const half=Math.round(rpx*1.08);
         const sx=Math.max(0,Math.round(c0.x-half)),sy=Math.max(0,Math.round(c0.y-half));
