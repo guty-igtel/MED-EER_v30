@@ -115,8 +115,8 @@ function redraw(){
     // Marcador arrastrable (punto azul)
     const ptIcon=L.divIcon({
       className:'',
-      html:`<div style="width:14px;height:14px;background:#4da3ff;border:2px solid #0066cc;border-radius:50%;margin-top:-7px;margin-left:-7px;cursor:grab"></div>`,
-      iconSize:[14,14],iconAnchor:[7,7]
+      html:`<div style="position:relative;width:18px;height:18px;cursor:grab"><div style="position:absolute;top:50%;left:0;width:18px;height:3px;background:#e63329;transform:translateY(-50%)"></div><div style="position:absolute;left:50%;top:0;width:3px;height:18px;background:#e63329;transform:translateX(-50%)"></div></div>`,
+      iconSize:[18,18],iconAnchor:[9,9]
     });
     const marker=L.marker([p.lat,p.lng],{draggable:true,zIndexOffset:1000,icon:ptIcon}).addTo(map);
     marker.on('dragend',()=>{
@@ -397,7 +397,7 @@ el('btnCaptureMap').addEventListener('click',()=>{
         const ctx=canvas.getContext('2d');
         const txt=(t,x,y)=>{ctx.font='bold '+Math.round(13*k)+'px Arial';ctx.lineWidth=4*k;ctx.strokeStyle='#000';ctx.strokeText(t,x,y);ctx.fillStyle='#fff';ctx.fillText(t,x,y);};
         sectors.forEach((a,i)=>{const e=dest(station.lat,station.lng,100,a);const q=map.latLngToContainerPoint([e.lat,e.lng]);txt('S'+(i+1)+' - '+a+'°',q.x,q.y+5*k);});
-        measures.forEach((p,i)=>{const q=map.latLngToContainerPoint([p.lat,p.lng]);ctx.beginPath();ctx.arc(q.x,q.y,7*k,0,2*Math.PI);ctx.fillStyle='#4da3ff';ctx.fill();ctx.lineWidth=2*k;ctx.strokeStyle='#0066cc';ctx.stroke();txt('P'+(i+1),q.x+8*k,q.y-6*k);});
+        measures.forEach((p,i)=>{const q=map.latLngToContainerPoint([p.lat,p.lng]);const arm=8*k;ctx.beginPath();ctx.moveTo(q.x-arm,q.y);ctx.lineTo(q.x+arm,q.y);ctx.moveTo(q.x,q.y-arm);ctx.lineTo(q.x,q.y+arm);ctx.strokeStyle='#e63329';ctx.lineWidth=3*k;ctx.stroke();txt('P'+(i+1),q.x+arm+2*k,q.y-4*k);});
         // Recortar la imagen al radio de 100 m (cuadrado ajustado al círculo)
         const half=Math.round(rpx*1.08);
         const sx=Math.max(0,Math.round(c0.x-half)),sy=Math.max(0,Math.round(c0.y-half));
